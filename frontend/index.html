@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>CodeBox - Remote Code Runner</title>
+    <style>
+        /* 1. Make it look like a Dark Mode IDE */
+        body { margin: 0; display: flex; height: 100vh; background-color: #1e1e1e; color: #d4d4d4; font-family: 'Segoe UI', sans-serif; }
+        
+        /* 2. The Layout: Editor on Left, Output on Right */
+        #editor { width: 60%; height: 100%; }
+        #sidebar { width: 40%; padding: 20px; background-color: #252526; border-left: 1px solid #333; display: flex; flex-direction: column; }
+        
+        /* 3. The "Run" Button */
+        button {
+            background-color: #0e639c; color: white; border: none; padding: 12px; 
+            font-size: 16px; cursor: pointer; border-radius: 4px; font-weight: bold;
+        }
+        button:hover { background-color: #1177bb; }
+
+        /* 4. The Output Terminal */
+        h3 { margin-top: 20px; color: #cccccc; border-bottom: 1px solid #444; padding-bottom: 10px; }
+        #output {
+            background-color: #1e1e1e; padding: 15px; border-radius: 5px; flex-grow: 1;
+            font-family: 'Courier New', monospace; white-space: pre-wrap; overflow-y: auto; color: #4ec9b0;
+        }
+    </style>
+</head>
+<body>
+
+    <div id="editor"></div>
+
+    <div id="sidebar">
+        <button onclick="runCode()">▶ Run Code (Ctrl+Enter)</button>
+        <h3>Terminal Output:</h3>
+        <div id="output">Ready...</div>
+    </div>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/monaco-editor/0.33.0/min/vs/loader.min.js"></script>
+    <script>
+        require.config({ paths: { 'vs': 'https://cdnjs.cloudflare.com/ajax/libs/monaco-editor/0.33.0/min/vs' }});
+        
+        let editor;
+        require(['vs/editor/editor.main'], function() {
+            editor = monaco.editor.create(document.getElementById('editor'), {
+                value: 'print("Hello from CodeBox!")\nimport os\nprint(f"I am running on: {os.uname().sysname}")',
+                language: 'python',
+                theme: 'vs-dark',
+                automaticLayout: true,
+                fontSize: 14
+            });
+        });
+
+        // The Logic: Send Code to Backend -> Get Result
+        async function runCode() {
+            const code = editor.getValue();
+            const outputDiv = document.getElementById("output");
+            outputDiv.innerText = "Running in container...";
+            outputDiv.style.color = "#yellow";
+
+            try {
+                const response = await fetch("http://localhost:8000/execute", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ code: code })
+                });
+                
+                const data = await response.json();
+                outputDiv.innerText = data.output;
+                outputDiv.style.color = "#4ec9b0"; // Green for success
+            } catch (error) {
+                outputDiv.innerText = "Error: Backend is offline!";
+                outputDiv.style.color = "red";
+            }
+        }
+    </script>
+</body>
+</html>
