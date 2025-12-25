@@ -1,0 +1,43 @@
+version: '3.8'
+
+services:
+  # Service 1: The Database
+  db:
+    image: postgres:15
+    restart: always
+    environment:
+      POSTGRES_USER: codebox_user
+      POSTGRES_PASSWORD: supersecretpassword
+      POSTGRES_DB: codebox_db
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+
+  # Service 2: Your Python Backend
+  backend:
+    build: ./backend             # <--- CHANGED: Points to the backend folder
+    command: uvicorn main:app --host 0.0.0.0 --port 8000 --reload
+    ports:
+      - "8000:8000"
+    depends_on:
+      - db
+    environment:
+      DATABASE_URL: postgresql://codebox_user:supersecretpassword@db:5432/codebox_db
+    volumes:
+      - ./backend:/app           # <--- CHANGED: Syncs only the backend folder
+      - /var/run/docker.sock:/var/run/docker.sock
+
+  # Service 3: Your Vite Frontend
+  frontend:
+    build: ./frontend            # <--- NEW: Points to the frontend folder
+    ports:
+      - "5173:5173"              # Standard Vite port
+    volumes:
+      - ./frontend:/app          # Syncs code for live editing
+      - /app/node_modules        # Prevents local node_modules conflicts
+    depends_on:
+      - backend
+
+volumes:
+  postgres_data:
